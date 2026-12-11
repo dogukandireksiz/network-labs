@@ -49,6 +49,17 @@ ip netns exec a ip route add default via 192.168.1.1
 ip netns exec b ip route add default via 192.168.2.1
 ip netns exec r sysctl -w net.ipv4.ip_forward=1
 
+# 3b) Extra 1: connect the router to br0 (10.0.0.254) and give h1-h3 a gateway
+ip link add r-eth2 type veth peer name br-r
+ip link set r-eth2 netns r
+ip link set br-r master br0
+ip link set br-r up
+ip netns exec r ip addr add 10.0.0.254/24 dev r-eth2
+ip netns exec r ip link set r-eth2 up
+for i in 1 2 3; do
+  ip netns exec h$i ip route add default via 10.0.0.254
+done
+
 # 4) Tests                                                            # NEW
 echo "== Test 1: h1 -> h2 (same switch) =="
 ip netns exec h1 ping -c 1 10.0.0.2
@@ -58,3 +69,6 @@ ip netns exec h1 ping -c 1 10.0.0.3
 
 echo "== Test 3: a -> b (through the router, expect ttl=63) =="
 ip netns exec a ping -c 1 192.168.2.10
+
+echo "== Test 4: h1 -> b (switch + router, expect ttl=63) =="
+ip netns exec h1 ping -c 1 192.168.2.10
